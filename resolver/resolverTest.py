@@ -33,6 +33,9 @@ def response(qname, qtype, answers=(), authority=(), additional=(), rcode=0, qid
     question = r.encode_name(qname) + struct.pack("!HH", qtype, r.CLASS_IN)
     return header + question + b"".join(answers) + b"".join(authority) + b"".join(additional)
 
+## Our internet class that maps and simulates responses from the network. 
+## It is used to replace send_query in the resolver. It checks if the server ip generates expected queries and returns the corresponding raw respones. 
+
 class InternetTest:
     """Maps (serer_ip, qname) -> raw response bytes; stands in for send_query."""
 
