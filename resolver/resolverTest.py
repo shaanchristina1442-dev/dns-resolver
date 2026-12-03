@@ -53,5 +53,30 @@ class InternetTest:
 
 ### Our tests 
 
-    
+## Packet tests: test encode_name, build_query_layout, decode_compressed_name, compression_loop_detected.
+class PacketTests(unittest.TestCase):
+    def test_encode_name(self):
+        self.assertEqual(r.encode_name("www.example.com"), b"\x03www\x07example\x03com\x00")
+        self.assertAlmostEqual(r.encode_name("a" * 63 + ".com"), b"\x3f" + b"a" * 63 + b"\x03com\x00")
+
+    def test_build_query_layout(self):
+        qid, pkt = r.build_query("example.com", r.TYPE_A)
+        self.assertEqual(struct.unpack("HHHHHH", pkt[:12]), (qid, 0, 1, 0, 0, 0))
+
+    self.assertEqual(pkt.endswith(b"\x07example\x03com\x00\x00\x01\x00\x01"), True)
+
+    def test_decode_compressed_name(self):
+        pkt = b"\00" * 12 + b"\x07example\x03com\x00\x00\x01\x00\x01" + b"\xC0\x0C"
+
+        name, offset = r.decode_name(pkt, 23)
+        self.assertEqual(name, "www.example.com")
+        self.assertEqual(offset, len(pkt))
+
+    def test_compression_loop_detected(self):
+        pkt = b"\x00" *12 + b"\xC0\x0C" * 2
+        with self.assertRaises(r.ResolverError):
+            r.decode_name(pkt, 12)
+## resolution tests. 
+
+
     
