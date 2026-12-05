@@ -15,13 +15,11 @@ import resolver as r
 
 # helpers to build fake dns response(offline)
 
-def rr(name, rtype, data, qtype, ttl=300):
+def rr(name, rtype, data, ttl=300):
     if rtype == r.TYPE_A:
         rdata = socket.inet_aton(data)
-        rtype.parse_data_socket(data)
     elif rtype == r.TYPE_AAAA:
         rdata = socket.inet_pton(socket.AF_INET6, data)
-        qtype.parse_data_socket(data)
     else:
         rdata= r.encode_name(data)
     return r.encode_name(name) + struct.pack("!HHIH", rtype, r.CLASS_IN, ttl, len(rdata)) + rdata
@@ -61,15 +59,14 @@ class PacketTests(unittest.TestCase):
 
     def test_build_query_layout(self):
         qid, pkt = r.build_query("example.com", r.TYPE_A)
-        self.assertEqual(struct.unpack("HHHHHH", pkt[:12]), (qid, 0, 1, 0, 0, 0))
-
-    self.assertEqual(pkt.endswith(b"\x07example\x03com\x00\x00\x01\x00\x01"), True)
+        self.assertEqual(struct.unpack("!HHHHHH", pkt[:12]), (qid, 0, 1, 0, 0, 0))
+        self.assertEqual(pkt.endswith(b"\x07example\x03com\x00\x00\x01\x00\x01"), True)
 
     def test_decode_compressed_name(self):
-        pkt = b"\00" * 12 + b"\x07example\x03com\x00\x00\x01\x00\x01" + b"\xC0\x0C"
+        pkt = b"\x00" * 12 + b"\x07example\x03com\x00" + b"\x03www\xC0\x0C"
 
-        name, offset = r.decode_name(pkt, 23)
-        self.assertEqual(name, "www.example.com")
+        name, offset = r.decode_name(pkt, 25)
+        self.assertEqual(name, "www.example.com.")
         self.assertEqual(offset, len(pkt))
 
     def test_compression_loop_detected(self):
@@ -81,7 +78,7 @@ class PacketTests(unittest.TestCase):
 class ResolutionTests(unittest.TestCase):
     def run_with(self, table, host, qtype=r.TYPE_A):
         internet = InternetTest(table)
-        with mock.path.object(r, "send_query", internet):
+        with mock.patch.object(r, "send_query", internet):
             result = r.Resolver(verbose=False).resolve(host, qtype)
         return result, internet
 
@@ -159,11 +156,19 @@ class ResolutionTests(unittest.TestCase):
 
     def test_nxdomain(self):
         table = {("*root*", "nope.invalid."): response("nope.invalid.", r.TYPE_A, rcode=3)}
-        with self.assertRaisesRegex(r.ResolveError, "does not exist"):
+        with self.assertRaisesRegex(r.ResolverError, "does not exist"):
             self.run_with(table, "nope.invalid")
 
 ## CLITests: test the command line interface of resolver.py.
+class CliTests(unittest.TestCase):
+    def test_hostname_from_url(self):
+        self.assertEqual(r.hostname_from("https://www.Wikipedia.org:443/wiki/DNS?x=1"),
+                         "www.wikipedia.org")
+        self.assertEqual(r.hostname_from("github.com/user/repo"), "github.com")
 
+
+if __name__ == "__main__":
+    unittest.main()
 
 
     
